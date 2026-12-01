@@ -112,12 +112,12 @@ t_assert_eq "폴더 경로의 공백·\$ 는 다시 해석하지 않음 (한 인
 
 # ── R5 ────────────────────────────────────────────────
 t_scenario R5 "무시되는 줄"
-_file "#$P${T}codex${T}--commented" "" "   " "$P${T}codex" "$P" "$P${T}gemini${T}--g" "$P${T}${T}--noagent" \
+_file "#$P${T}codex${T}--commented" "" "   " "$P${T}codex" "$P" "$P${T}nope${T}--g" "$P${T}${T}--noagent" \
   "p/Proj${T}codex${T}--rel" "~/x${T}codex${T}--tilde" "$Q${T}codex${T}--other" "$P${T}opencode${T}--oc"
-t_assert_eq "# 줄·빈 줄·필드 3개 미만·gemini(미등록)·빈 에이전트·상대경로·~ 대상·다른 폴더 → 맞는 줄 없음" "rc=1 n=0" "$(_ua codex "$P")"
+t_assert_eq "# 줄·빈 줄·필드 3개 미만·미등록 이름·빈 에이전트·상대경로·~ 대상·다른 폴더 → 맞는 줄 없음" "rc=1 n=0" "$(_ua codex "$P")"
 t_assert_eq "무시되는 줄은 경고도 없음" "" "$(_agent_user_args codex "$P")"
 t_assert_eq "다른 에이전트 줄은 그 에이전트에만" "rc=0 n=1 $(_q --oc)" "$(_ua opencode "$P")"
-t_assert_eq "미등록 에이전트로 조회해도 그 줄 무시" "rc=1 n=0" "$(_ua gemini "$P")"
+t_assert_eq "미등록 에이전트로 조회해도 그 줄 무시" "rc=1 n=0" "$(_ua nope "$P")"
 print -rn -- "$P${T}codex${T}-a never"$'\r\n'"*${T}claude${T}--x"$'\r' > "$AF"
 t_assert_eq "CRLF 줄 끝 → CR 제거" "rc=0 n=2 $(_q -a never)" "$(_ua codex "$P")"
 t_assert_eq "마지막 줄 개행 없음(CR만)도 읽음" "rc=0 n=1 $(_q --x)" "$(_ua claude "$P")"

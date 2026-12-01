@@ -58,7 +58,7 @@ _fmt() { strftime '%m-%d %H:%M' "$1"; }
 
 # ── K1 ────────────────────────────────────────────────
 t_scenario K1 "등록·훅 기본값"
-t_assert_eq "등록 에이전트 (kimi는 opencode 뒤)" "claude codex opencode kimi" "${CMUX_AGENTS[*]}"
+t_assert_eq "등록 에이전트 (kimi는 opencode 뒤)" "claude codex opencode kimi gemini" "${CMUX_AGENTS[*]}"
 t_assert_eq "_agent_known kimi / kimix" "0 1" "$(_agent_known kimi; print -n "$? "; _agent_known kimix; print -n $?)"
 t_assert_eq "label" "Kimi Code" "$(_r kimi label)"
 t_assert_eq "default_perm = safe (가드 훅 없는 CLI — codex와 같다)" "safe" "$(_r kimi default_perm)"
@@ -254,7 +254,7 @@ t_assert_contains "_kdl_tab_body kimi → launch --agent kimi" "$(_kdl_tab_body 
 t_assert_contains "_kdl_tab_body kimi → pane 이름 = kimi" "$(_kdl_tab_body kimi)" 'name="kimi"'
 t_assert_eq "알 수 없는 에이전트 줄은 경로로 취급(건너뜀)" "" "$(print -r -- "$U_TMP/p1${T}kimix" > "$CMUX_TABS_FILE"; _tabs_load)"
 t_assert_eq "launch --agent nope → 오류에 kimi 포함" 1 \
-  "$(CMUX_SOURCE_ONLY= zsh "$CMUX_UNDER_TEST" launch "$U_TMP/p1" --agent nope 2>&1 | grep -c '사용 가능: claude codex opencode kimi')"
+  "$(CMUX_SOURCE_ONLY= zsh "$CMUX_UNDER_TEST" launch "$U_TMP/p1" --agent nope 2>&1 | grep -c '사용 가능: claude codex opencode kimi gemini')"
 
 # ── K7 ────────────────────────────────────────────────
 t_scenario K7 "실제 zellij 호출 없음"

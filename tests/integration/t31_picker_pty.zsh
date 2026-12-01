@@ -236,6 +236,12 @@ p_eq "안내줄(row 1)에 선택 기본·키 안내" "  기본 에이전트: cla
 p_eq "타이틀은 기존과 같음" "cmux — 프로젝트 선택 (3개)" "$(print -r -- "${${(@f)P_SCREEN}[1]}" | sed 's/^ *//')"
 p_has "기존 하단 키 안내 유지" "$P_SCREEN" "Space:선택   Enter:열기   Esc:취소"
 
+P_ENV=(CMUX_PICKER_AGENTS="claude codex kimi gemini")
+p_run i2-gemini "$P_PICKER" a a a '\r'
+p_eq "Gemini 선택 출력" "$R/alpha${TAB}gemini" "$P_OUT"
+p_has "Gemini 선택 배지" "$P_SCREEN" "▶ alpha [gemini] ◀"
+P_ENV=(CMUX_PICKER_AGENTS="claude codex opencode")
+
 # ── I3 ────────────────────────────────────────────────
 p_scenario I3 "Tab(선택 기본 codex) + Space×2 + Enter → 둘 다 경로<TAB>codex"
 p_run i3 "$P_PICKER" '\t' ' ' ' ' '\r'

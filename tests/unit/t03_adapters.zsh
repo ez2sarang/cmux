@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# t03_adapters — codex·opencode 어댑터 + 핸드오프 마커 + collar-agents-sync 단위 테스트
+# t03_adapters — codex·opencode·gemini 어댑터 + 핸드오프 마커 + collar-agents-sync 단위 테스트
 #   (CMUX_SOURCE_ONLY=1 source, zellij·실제 에이전트 없음 — 가짜 에이전트·가짜 홈만)
 #   A1 등록·훅 기본값 (label·default_perm·fastfail·last_activity)
 #   A2 bin 탐색 우선순위 (_ag_search_bin / codex / opencode — 가짜 홈·PATH)
@@ -26,7 +26,7 @@ mkdir -p "$U_TMP"/{home,bin,zdotdir,emptybin}
 export HOME="$U_TMP/home" ZDOTDIR="$U_TMP/zdotdir"
 export CMUX_SESSION="cmuxu$$" CMUX_TABS_FILE="$U_TMP/cfg/session-tabs"
 export CLAUDE_CONFIG_DIR="$U_TMP/claude-config"
-unset CODEX_HOME CMUX_CLAUDE_PERM CMUX_CODEX_PERM CMUX_OPENCODE_PERM CMUX_HANDOFF_GRACE
+unset CODEX_HOME CMUX_CLAUDE_PERM CMUX_CODEX_PERM CMUX_OPENCODE_PERM CMUX_GEMINI_PERM CMUX_HANDOFF_GRACE
 print -r -- $'#!/bin/sh\necho "$*" >> "'"$U_TMP"$'/zellij-calls"\nexit 1' > "$U_TMP/bin/zellij"
 # 가짜 collar-agents-sync: "PWD|인자" 기록, stdout·stderr에 한 줄씩(버려지는지 확인), FAKE_SYNC_SLEEP·FAKE_SYNC_RC
 cat > "$U_TMP/bin/collar-agents-sync" <<'SH'
@@ -40,8 +40,9 @@ SH
 chmod +x "$U_TMP/bin/zellij" "$U_TMP/bin/collar-agents-sync"
 export PATH="$U_TMP/bin:$PATH"
 export FAKE_SYNC_LOG="$U_TMP/sync.log"
-for a in claude codex opencode; do ln -s "$T_REPO/tests/bin/fake-agent" "$U_TMP/bin/fake-$a"; done
+for a in claude codex opencode gemini; do ln -s "$T_REPO/tests/bin/fake-agent" "$U_TMP/bin/fake-$a"; done
 export CMUX_CLAUDE_BIN="$U_TMP/bin/fake-claude" CMUX_CODEX_BIN="$U_TMP/bin/fake-codex" CMUX_OPENCODE_BIN="$U_TMP/bin/fake-opencode"
+export CMUX_GEMINI_BIN="$U_TMP/bin/fake-gemini"
 export FAKE_AGENT_LOG="$U_TMP/fake.log" FAKE_AGENT_SLEEP=0
 : > "$FAKE_AGENT_LOG"
 export CMUX_SOURCE_ONLY=1
@@ -76,11 +77,11 @@ PERM="--dangerously-skip-permissions"
 
 # ── A1 ────────────────────────────────────────────────
 t_scenario A1 "등록·훅 기본값"
-t_assert_eq "등록 에이전트" "claude codex opencode kimi" "${CMUX_AGENTS[*]}"
-t_assert_eq "_agent_known codex/opencode/gemini" "0 0 1" \
-  "$(_agent_known codex; print -n "$? "; _agent_known opencode; print -n "$? "; _agent_known gemini; print -n $?)"
+t_assert_eq "등록 에이전트" "claude codex opencode kimi gemini" "${CMUX_AGENTS[*]}"
+t_assert_eq "_agent_known codex/opencode/gemini/nope" "0 0 0 1" \
+  "$(_agent_known codex; print -n "$? "; _agent_known opencode; print -n "$? "; _agent_known gemini; print -n "$? "; _agent_known nope; print -n $?)"
 _r() { _agent_call "$1" "$2"; print -r -- "$REPLY"; }
-t_assert_eq "label" "Claude Code|Codex|OpenCode|Kimi Code" "$(_r claude label)|$(_r codex label)|$(_r opencode label)|$(_r kimi label)"
+t_assert_eq "label" "Claude Code|Codex|OpenCode|Kimi Code|Gemini CLI" "$(_r claude label)|$(_r codex label)|$(_r opencode label)|$(_r kimi label)|$(_r gemini label)"
 t_assert_eq "default_perm (claude=auto, codex=safe, opencode=auto, kimi=safe)" "auto|safe|auto|safe" \
   "$(_r claude default_perm)|$(_r codex default_perm)|$(_r opencode default_perm)|$(_r kimi default_perm)"
 t_assert_eq "fastfail 5초" "5|5|5|5" "$(_r claude fastfail)|$(_r codex fastfail)|$(_r opencode fastfail)|$(_r kimi fastfail)"
@@ -526,6 +527,13 @@ t_assert_eq "opencode 이력 없음 → 실행 1회" 1 "$(t_agent_launches openc
 t_assert_contains "opencode 새로 시작 배너" "$out" "▶ OpenCode: 새로 시작"
 FAKE_AGENT_FAIL_ON=ses_gone _launch "$LA/ocbad" opencode >/dev/null
 t_assert_eq "없는 id → -s 즉시 실패 → 플래그 없이 1회 (총 2회)" "[-s ses_gone]"$'\n'"[]" "$(t_agent_args opencode "$LA/ocbad" | sed 's/^/[/;s/$/]/')"
+
+mkdir -p "$LA/gm" "$LA/gm-fresh"
+out="$(_launch "$LA/gm" gemini)"
+t_assert_eq "gemini 기본 승인 모드와 이어하기" "--approval-mode default --resume latest" "$(t_agent_args gemini "$LA/gm")"
+t_assert_contains "Gemini CLI 배너" "$out" "▶ Gemini CLI:"
+CMUX_GEMINI_PERM=auto FAKE_AGENT_FAIL_ON=--resume _launch "$LA/gm-fresh" gemini >/dev/null
+t_assert_eq "gemini resume 즉시 실패 → 새 대화 1회, 명시된 auto 유지" "--approval-mode yolo --resume latest"$'\n'"--approval-mode yolo" "$(t_agent_args gemini "$LA/gm-fresh")"
 
 # claude: cli 이력이 있어도 일치 마커(방금) → 새로 시작 + 소비, 다음 launch는 이어하기
 _tr "$LA/cl" a cli $(( EPOCHSECONDS - 10 ))

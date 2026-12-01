@@ -19,7 +19,7 @@ zmodload zsh/datetime            # strftime, EPOCHSECONDS (bin/cmux의 핸드오
 zmodload -F zsh/stat b:zstat     # zstat만 — 외부 stat 명령은 가리지 않는다
 
 # 등록된 에이전트 — 기본 에이전트는 claude
-CMUX_AGENTS=(claude codex opencode kimi)
+CMUX_AGENTS=(claude codex opencode kimi gemini)
 typeset -g _CMUX_AGENTS_DIR="${${(%):-%x}:A:h}"
 
 _agent_known() {
@@ -446,6 +446,27 @@ _ag_kimi_has_history() {
   fi
   return 0
 }
+
+# ── gemini (Gemini CLI) ──────────────────────────────
+_ag_gemini_label() { REPLY="Gemini CLI" }
+
+_ag_gemini_bin() {
+  _ag_search_bin gemini "$HOME/.local/bin/gemini"
+}
+
+_ag_gemini_default_perm() { REPLY=safe }
+_ag_gemini_perm_args() {
+  if [[ "$1" == auto ]]; then
+    reply=(--approval-mode yolo)
+  else
+    reply=(--approval-mode default)
+  fi
+}
+
+# Gemini resolves the latest session for the working directory. When it exits
+# promptly because there is no session, cmux retries once without --resume.
+_ag_gemini_has_history() { REPLY="이력이 없으면 새 대화" }
+_ag_gemini_resume_args() { reply=(--resume latest) }
 
 # ── 확장점: agents.d ──────────────────────────────────
 # ${CMUX_AGENTS_D:-$HOME/.config/cmux/agents.d}/*.zsh 를 위 내장 정의 뒤에 source 한다 — 새 CLI(grok 등)를 이 파일들로 붙인다.

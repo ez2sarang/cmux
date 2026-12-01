@@ -89,7 +89,7 @@ _t_zj_mark() {
 t_zj_gate() {
   [[ -n "$T_ZJ_MARK" && -e "$T_ZJ_MARK" ]] || return 0
   if ! t_wait_for 't_session_ready' 20; then
-    print -r -- "  진단: 세션이 20초 안에 준비되지 않음 — zellij 서버 초기화 panic(lib.rs:1462, #5632) 테스트 시작 뒤 +$(( $(t_zj_panics) - T_ZJ_PANIC0 ))건"
+    print -u2 -r -- "  진단: 세션이 20초 안에 준비되지 않음 — zellij 서버 초기화 panic(lib.rs:1462, #5632) 테스트 시작 뒤 +$(( $(t_zj_panics) - T_ZJ_PANIC0 ))건"
   fi
   rm -f -- "$T_ZJ_MARK"
   return 0
