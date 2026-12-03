@@ -1238,6 +1238,8 @@ def bar_main(stdscr) -> None:
         pass
     init_colors()
     curses.mousemask(MOUSE_MASK)
+    # Press events are enough for the bar. Do not wait for ncurses to combine them into clicks.
+    curses.mouseinterval(0)
 
     stdscr.timeout(POLL_MS)
 
