@@ -16,7 +16,7 @@ if [ "${1:-}" = --build ]; then
   trap 'rm -f -- "$staging/clipboard.exe"; rmdir -- "$staging"' 0
   output="$(wslpath -w "$staging/clipboard.exe")"
   source="$(wslpath -w "$2")"
-  "$compiler" /nologo /target:exe /optimize+ /reference:System.Windows.Forms.dll "/out:$output" "$source"
+  "$compiler" /nologo /target:exe /optimize+ "/out:$output" "$source"
   chmod +x "$staging/clipboard.exe"
   mv -f -- "$staging/clipboard.exe" "$3"
   exit 0
