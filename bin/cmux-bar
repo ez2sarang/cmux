@@ -18,8 +18,8 @@ cmux-bar — zellij 상단 탭 줄 + 툴바 (직접 그리는 curses 바)
   탭·에이전트·세션을 닫아 버리는 사고가 난다. 클릭한 바는 자기 탭 본문 pane으로 포커스를 돌려놓는다
   (picker 클릭은 예외 — 새 floating pane이 포커스를 가져간다).
 
-탭 라벨 배지: blocked `!`(흰 글자·빨간 배경) > 벨 `*` > working `~` > 없음(idle). 상태 배지(`!` `~`)는 라벨 오른쪽 패딩 칸을
-  대신 차지해 폭이 변하지 않는다(탭이 밀리지 않음). 벨 `*`은 예전처럼 이름 뒤에 한 칸을 더한다.
+탭 라벨 배지: blocked `!`(흰 글자·빨간 배경) > 벨 `*` > working `~` > 없음(idle). 모든 배지는 라벨 오른쪽 패딩 칸을
+  사용하므로 에이전트 상태나 벨이 바뀌어도 탭의 폭이 유지된다.
   에이전트 상태는 cmux-agent-state 훅이 쓴 상태 파일에서 리더가 읽어 캐시에 `cmux_state`로 싣는다.
 
 공유 상태 (표준 라이브러리만, 네트워크·LLM 없음):
@@ -88,12 +88,15 @@ STATE_RANK = {"blocked": 3, "working": 2, "idle": 1}
 # 색 쌍 번호 (curses.init_pair)
 CP_LOGO, CP_SEP, CP_BTN, CP_SESS, CP_ACTIVE, CP_MORE, CP_BLOCKED = 1, 2, 3, 4, 5, 6, 7
 
-# 마우스: 눌림 이벤트만 받는다 (눌림+뗌을 둘 다 받으면 클릭 한 번에 동작이 두 번 실행된다)
+# 마우스: 같은 항목에서 누르고 뗀 뒤 한 번만 실행한다.
 # BUTTON5(휠 아래)는 ncurses 마우스 버전 1 빌드(macOS 시스템 python 등)에 없을 수 있다 → 0.
-BTN_CLICK = getattr(curses, "BUTTON1_PRESSED", 0) | getattr(curses, "BUTTON1_CLICKED", 0)
+BTN_PRESS = getattr(curses, "BUTTON1_PRESSED", 0)
+BTN_RELEASE = getattr(curses, "BUTTON1_RELEASED", 0)
+BTN_CLICKED = getattr(curses, "BUTTON1_CLICKED", 0)
+BTN_CLICK = BTN_PRESS | BTN_CLICKED
 BTN_WHEEL_UP = getattr(curses, "BUTTON4_PRESSED", 0)
 BTN_WHEEL_DOWN = getattr(curses, "BUTTON5_PRESSED", 0)
-MOUSE_MASK = getattr(curses, "BUTTON1_PRESSED", 0) | BTN_WHEEL_UP | BTN_WHEEL_DOWN
+MOUSE_MASK = BTN_CLICK | BTN_RELEASE | BTN_WHEEL_UP | BTN_WHEEL_DOWN
 
 
 # ── 폭 계산 (한글·이모지는 2칸, 결합문자는 0칸) ────────────────────────────
@@ -141,15 +144,8 @@ def tab_badge(tab: dict) -> str:
 
 
 def tab_label(tab: dict) -> str:
-    """탭 하나의 표시 문자열: 앞뒤 공백 1칸 + 이름(최대 14칸).
-
-    배지가 상태 배지('!' blocked · '~' working)면 오른쪽 패딩 칸을 대신 차지한다(" 이름!") — 폭은 배지 없는 라벨과 같다.
-    working↔idle이 바뀌어도 오른쪽 탭이 밀리지 않게 하려는 것이다. 벨 '*'이 이기면 예전처럼 " 이름* " (+1칸).
-    """
-    badge = tab_badge(tab)
-    if badge in ("!", "~"):
-        return " " + truncate_name(tab["name"]) + badge
-    return " " + truncate_name(tab["name"]) + badge + " "
+    """오른쪽 패딩을 배지와 공유해 알림이 바뀌어도 탭 좌표를 유지한다."""
+    return " " + truncate_name(tab["name"]) + (tab_badge(tab) or " ")
 
 
 # ── 탭 목록 정규화 · 창 선택 ───────────────────────────────────────────────
@@ -961,6 +957,19 @@ def classify_mouse(bstate: int, mx: int, my: int, hits: list):
     return None
 
 
+def resolve_mouse(bstate: int, mx: int, my: int, hits: list, pressed):
+    """실행할 동작과 다음 누름 상태를 반환한다. 탭 전환은 마우스를 뗀 뒤 실행한다."""
+    action = classify_mouse(bstate, mx, my, hits)
+    if bstate & (BTN_CLICKED | BTN_WHEEL_UP | BTN_WHEEL_DOWN):
+        return action, None
+    if bstate & BTN_RELEASE:
+        released = classify_mouse(BTN_PRESS, mx, my, hits)
+        return (released if released == pressed else None), None
+    if bstate & BTN_PRESS:
+        return None, action
+    return None, pressed
+
+
 def classify_key(k: int):
     """키 입력 → 동작 (p 피커, t/T 토글). x·q 등 나머지는 None — 위험한 닫기 키는 일부러 없다."""
     return KEY_ACTIONS.get(k)
@@ -1167,11 +1176,9 @@ def draw_strip(stdscr, rows: int, tabs, placeholder: bool, hits: list) -> None:
                 if badge in ("!", "*") and tw >= 2 and str_width(labels[idx]) == tw:
                     if badge == "!":                  # blocked — 라벨 마지막 칸(패딩 자리). 활성/비활성 모두 흰 글자·빨간 배경으로 눈에 띄게
                         battr = curses.color_pair(CP_BLOCKED) | curses.A_BOLD
-                        bx = x + tw - 1
-                    else:                             # 벨 * — 끝 패딩 공백 앞 칸 (예전 그대로)
+                    else:                             # 벨 * — 같은 패딩 칸을 사용해 뒤 탭의 위치를 유지한다
                         battr = (attr if tab["active"] else curses.color_pair(CP_SESS)) | curses.A_BOLD
-                        bx = x + tw - 2
-                    put(stdscr, li, bx, badge, battr)
+                    put(stdscr, li, x + tw - 1, badge, battr)
                 if tab["id"] is not None and tw > 0:
                     hits.append((li, x, x + tw - 1, ("tab", tab["id"])))
         last = len(plan["lines"]) - 1
@@ -1238,7 +1245,7 @@ def bar_main(stdscr) -> None:
         pass
     init_colors()
     curses.mousemask(MOUSE_MASK)
-    # Press events are enough for the bar. Do not wait for ncurses to combine them into clicks.
+    # Handle press/release ourselves without waiting for ncurses to group events.
     curses.mouseinterval(0)
 
     stdscr.timeout(POLL_MS)
@@ -1248,6 +1255,7 @@ def bar_main(stdscr) -> None:
     source = None                     # 스트립 모드에서 처음 필요할 때 만든다 (레거시 모드는 캐시 디렉터리도 만들지 않는다)
     rows = read_rows(sfile)
     hits: list = []
+    pressed = None
     last_sig = None
     next_force = 0.0
     last_wheel = 0.0
@@ -1297,7 +1305,7 @@ def bar_main(stdscr) -> None:
                     _, mx, my, _, bstate = curses.getmouse()
                 except curses.error:
                     continue
-                act = classify_mouse(bstate, mx, my, hits)
+                act, pressed = resolve_mouse(bstate, mx, my, hits, pressed)
                 if act is None:
                     continue
                 if act[0] == "nav":
@@ -1309,6 +1317,7 @@ def bar_main(stdscr) -> None:
                 run_hit(act, source, sfile)
                 last_sig = None
             elif k == curses.KEY_RESIZE:
+                pressed = None
                 last_sig = None  # 다음 반복에서 다시 그림
     finally:
         if source is not None:

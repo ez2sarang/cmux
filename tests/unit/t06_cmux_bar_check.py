@@ -163,9 +163,9 @@ eq("결합문자 20개도 14칸 이하", True, bar.str_width(bar.truncate_name("
 eq("빈 이름", "", bar.truncate_name(""))
 eq("사용자 지정 최대 폭", "abc…", bar.truncate_name("abcdefgh", 4))
 eq("라벨: 앞뒤 공백 1칸", " alpha ", bar.tab_label(tab("alpha")))
-eq("라벨: 벨 알림은 이름 뒤 *", " alpha* ", bar.tab_label(tab("alpha", bell=True)))
+eq("라벨: 벨 알림은 오른쪽 여백에 *", " alpha*", bar.tab_label(tab("alpha", bell=True)))
 eq("라벨: 긴 이름은 14칸 + 앞뒤 공백", 16, bar.str_width(bar.tab_label(tab("x" * 40))))
-eq("라벨: 긴 이름 + 벨 = 17칸", 17, bar.str_width(bar.tab_label(tab("x" * 40, bell=True))))
+eq("라벨: 긴 이름 + 벨 = 16칸", 16, bar.str_width(bar.tab_label(tab("x" * 40, bell=True))))
 eq("라벨: 한글 이름 폭", 6, bar.str_width(bar.tab_label(tab("한글"))))
 norm = bar.normalize_tabs([
     {"position": 2, "name": "c", "active": False, "tab_id": 7, "has_bell_notification": True},
@@ -625,7 +625,13 @@ if bar.BTN_WHEEL_DOWN:
     eq("휠 아래 → 다음 탭", ("nav", "go-to-next-tab"), bar.classify_mouse(bar.BTN_WHEEL_DOWN, 50, 1, H))
 else:
     print("SKIP\t이 python의 curses에는 BUTTON5(휠 아래)가 없다 (ncurses 마우스 버전 1 빌드) — 휠 아래 분류 생략")
-eq("마우스 마스크에 눌림만 (뗌·이동 없음)", 0, bar.MOUSE_MASK & (getattr(curses, "BUTTON1_RELEASED", 0) | getattr(curses, "REPORT_MOUSE_POSITION", 0)))
+eq("마우스 마스크는 누름·뗌·완성 클릭을 받는다", bar.BTN_CLICK | bar.BTN_RELEASE,
+   bar.MOUSE_MASK & (bar.BTN_CLICK | bar.BTN_RELEASE))
+eq("누르는 동안 탭을 바꾸지 않는다", (None, ("tab", 5)), bar.resolve_mouse(bar.BTN_PRESS, 5, 0, H, None))
+eq("같은 탭에서 떼면 한 번 선택", (("tab", 5), None), bar.resolve_mouse(bar.BTN_RELEASE, 5, 0, H, ("tab", 5)))
+eq("다른 탭에서 떼면 선택하지 않는다", (None, None), bar.resolve_mouse(bar.BTN_RELEASE, 12, 0, H, ("tab", 5)))
+eq("누름 없이 떼면 선택하지 않는다", (None, None), bar.resolve_mouse(bar.BTN_RELEASE, 5, 0, H, None))
+eq("ncurses가 합친 클릭도 한 번 선택", (("tab", 5), None), bar.resolve_mouse(bar.BTN_CLICKED, 5, 0, H, None))
 
 # ── K: 키 ──────────────────────────────────────────────────────────────────
 scenario("K", "바 pane 키 — p·t만, x·q 없음 (일부러 제거)")
@@ -993,8 +999,8 @@ eq("배지 우선순위: blocked ! > 벨 * > working ~ > 없음",
     bar.tab_badge(st_tab("a", "working", bell=True)), bar.tab_badge(st_tab("a", "idle", bell=True)),
     bar.tab_badge(st_tab("a", "working")), bar.tab_badge(st_tab("a", "idle")), bar.tab_badge(st_tab("a", ""))])
 eq("state 필드가 없는 옛 탭 dict: 벨 없으면 배지 없음 / 벨이면 *", ["", "*"], [bar.tab_badge(st_tab("a")), bar.tab_badge(st_tab("a", bell=True))])
-eq("라벨: 상태 배지는 끝 패딩 칸을 대신 차지 — blocked ' alpha!', working ' alpha~', idle ' alpha ' / 벨 ' alpha* ' (+1칸, 예전 그대로)",
-   [" alpha!", " alpha~", " alpha ", " alpha* "],
+eq("라벨: 상태와 벨은 같은 오른쪽 여백을 사용한다",
+   [" alpha!", " alpha~", " alpha ", " alpha*"],
    [bar.tab_label(st_tab("alpha", "blocked")), bar.tab_label(st_tab("alpha", "working")), bar.tab_label(st_tab("alpha", "idle")),
     bar.tab_label(st_tab("alpha", bell=True))])
 # (1) 같은 이름·같은 벨 상태에서 idle / working / blocked 라벨 폭이 모두 같다 (벨 없음: 배지 없는 라벨과도 같음)
@@ -1003,15 +1009,15 @@ for nm in ("alpha", "x" * 40, "한글", "", "a" * 14, "한" * 7):
     wl = [bar.str_width(bar.tab_label(st_tab(nm, sv))) for sv in ("idle", "working", "blocked", "", None)]
     eq("(1) 벨 없음: idle/working/blocked/상태 없음 라벨 폭이 모두 같다 (이름 %r)" % nm[:6], [base] * 5, wl)
     bb = bar.str_width(bar.tab_label(st_tab(nm, None, True)))
-    eq("(1) 벨 있음: idle/working/상태 없음 폭이 같고 벨 * 은 예전처럼 +1칸 (이름 %r)" % nm[:6], [base + 1] * 4,
+    eq("(1) 벨 있음: idle/working/상태 없음 라벨 폭이 벨이 없는 때와 같다 (이름 %r)" % nm[:6], [base] * 4,
        [bb] + [bar.str_width(bar.tab_label(st_tab(nm, sv, True))) for sv in ("idle", "working", "")])
 eq("이름 14칸 자르기 + 상태 배지: 16칸 (배지 없는 라벨과 같음)", 16, bar.str_width(bar.tab_label(st_tab("y" * 40, "blocked"))))
 # (3) 벨 + 상태 조합의 우선순위와 라벨 (blocked ! > 벨 * > working ~ > 없음)
 combo = [("", False, "", " alpha "), ("idle", False, "", " alpha "), ("working", False, "~", " alpha~"), ("blocked", False, "!", " alpha!"),
-         ("", True, "*", " alpha* "), ("idle", True, "*", " alpha* "), ("working", True, "*", " alpha* "), ("blocked", True, "!", " alpha!")]
-eq("(3) 벨×상태 8조합: 배지와 라벨 (blocked가 벨을 이기면 라벨은 ' alpha!' 로 벨의 +1칸도 없음)",
+         ("", True, "*", " alpha*"), ("idle", True, "*", " alpha*"), ("working", True, "*", " alpha*"), ("blocked", True, "!", " alpha!")]
+eq("(3) 벨×상태 8조합: 배지 우선순위와 라벨",
    [(b, l) for _, _, b, l in combo], [(bar.tab_badge(st_tab("alpha", sv, bl)), bar.tab_label(st_tab("alpha", sv, bl))) for sv, bl, _, _ in combo])
-# 상태가 전혀 없는 탭은 이 기능 이전 구현과 같다 (이름·벨 조합, 정규화 필드, 창 선택)
+# 배지가 없는 탭은 이 기능 이전 구현과 같다 (이름, 정규화 필드, 창 선택)
 PRE_REV = os.environ.get("T_PRE_BAR_REV", "86c4ed8")      # 상태 배지 기능 직전 커밋 (cmux-bar의 tab_label·normalize_tabs·plan_tabs 기준)
 PRE_BAR = os.path.join(TMP, "pre-feature-cmux-bar")
 _gp = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(BAR_PATH)), "show", "%s:bin/cmux-bar" % PRE_REV],
@@ -1021,14 +1027,14 @@ if _gp.returncode == 0 and b"def tab_label" in _gp.stdout:
         _f.write(_gp.stdout)
 if os.path.exists(PRE_BAR):
     old_a = load(PRE_BAR, "cmux_bar_pre_feature")
-    eq("상태 없는 탭: tab_label이 이전 구현과 같다 (벨 유무 × 이름 6종)", True,
-       all(old_a.tab_label(tab(nm, False, 1, bl)) == bar.tab_label(st_tab(nm, None, bl)) for nm in ("alpha", "x" * 40, "한글", "", "a" * 14, "한" * 7) for bl in (False, True)))
+    eq("배지 없는 탭: tab_label이 이전 구현과 같다 (이름 6종)", True,
+       all(old_a.tab_label(tab(nm, False, 1)) == bar.tab_label(st_tab(nm, None)) for nm in ("alpha", "x" * 40, "한글", "", "a" * 14, "한" * 7)))
     raw_old = [{"position": 1, "name": "b\nx", "active": True, "tab_id": 2, "has_bell_notification": True}, {"position": 0, "name": "a", "tab_id": 1}, "junk"]
     proj = lambda m: [(t["name"], t["active"], t["id"], t["bell"]) for t in m.normalize_tabs(raw_old)]
     eq("상태 없는 탭: normalize_tabs의 기존 필드가 이전 구현과 같다", proj(old_a), proj(bar))
-    eq("상태 없는 탭: plan_tabs가 이전 구현과 같다 (28탭 × 폭 40~200 × 활성 위치)", True,
-       all(old_a.plan_tabs([old_a.str_width(old_a.tab_label(t)) for t in mk_tabs(NAMES28, 5, {5, 9})], a, [w - 3, w - 11])
-           == bar.plan_tabs(widths_of(mk_tabs(NAMES28, 5, {5, 9})), a, [w - 3, w - 11]) for w in (40, 80, 120, 200) for a in (0, 13, 27)))
+    eq("배지 없는 탭: plan_tabs가 이전 구현과 같다 (28탭 × 폭 40~200 × 활성 위치)", True,
+       all(old_a.plan_tabs([old_a.str_width(old_a.tab_label(t)) for t in mk_tabs(NAMES28, 5)], a, [w - 3, w - 11])
+           == bar.plan_tabs(widths_of(mk_tabs(NAMES28, 5)), a, [w - 3, w - 11]) for w in (40, 80, 120, 200) for a in (0, 13, 27)))
 else:
     print("SKIP\t기능 직전 커밋(%s)을 git에서 못 꺼냄 — 상태 없는 탭의 이전 구현 대조 생략" % PRE_REV)
 
@@ -1057,7 +1063,13 @@ eq("! 는 라벨 마지막 칸(끝 패딩 자리)에 덧그린다 = 그 탭 클�
 check("~ 는 덧그리지 않는다 (탭 본래 색 그대로)", not [c for c in scr.calls if c[0] == "addstr" and c[3] == "~"])
 star = [c for c in scr.calls if c[0] == "addstr" and c[3] == "*"]
 eq("벨 * 덧그리기는 기존 규칙(노란 CP_SESS + 굵게) 그대로", [(bar.CP_SESS << 8) | curses.A_BOLD], [c[4] for c in star])
-eq("벨 * 은 예전 위치 그대로 (끝 패딩 공백 앞 칸 = 클릭 영역 마지막 열 - 1)", [th[3][2] - 1], [c[2] for c in star])
+eq("벨 * 은 끝 패딩 칸, 클릭 영역의 마지막 열", [th[3][2]], [c[2] for c in star])
+dt[0]["state"] = ""
+dt[0]["bell"] = True
+dt[1]["state"] = ""
+dt[1]["bell"] = True
+bar.draw_strip(FakeScr(2, 120), 1, dt, False, hits)
+eq("앞선 탭의 벨이 켜져도 뒤 탭의 클릭 영역이 그대로다", th, [h for h in hits if h[3][0] == "tab"])
 check("blocked 배지 색 쌍이 init_colors에 등록됨 (흰 글자·빨간 배경)", "CP_BLOCKED, curses.COLOR_WHITE, curses.COLOR_RED" in open(BAR_PATH, encoding="utf-8").read())
 
 # (2) 탭 20개 · 폭 40~200 · 활성 위치 · 접힘/펼침: 상태(idle/working/blocked/섞임)가 바뀌어도 plan_tabs(lo,hi,줄 배치)와
