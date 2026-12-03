@@ -19,7 +19,7 @@ zmodload zsh/datetime            # strftime, EPOCHSECONDS (bin/cmux의 핸드오
 zmodload -F zsh/stat b:zstat     # zstat만 — 외부 stat 명령은 가리지 않는다
 
 # 등록된 에이전트 — 기본 에이전트는 claude
-CMUX_AGENTS=(claude codex opencode kimi gemini)
+CMUX_AGENTS=(claude codex opencode kimi gemini antigravity)
 typeset -g _CMUX_AGENTS_DIR="${${(%):-%x}:A:h}"
 
 _agent_known() {
@@ -467,6 +467,29 @@ _ag_gemini_perm_args() {
 # promptly because there is no session, cmux retries once without --resume.
 _ag_gemini_has_history() { REPLY="이력이 없으면 새 대화" }
 _ag_gemini_resume_args() { reply=(--resume latest) }
+
+# ── antigravity (standalone agy) ─────────────────────
+_ag_antigravity_label() { REPLY="Antigravity CLI" }
+_ag_antigravity_bin() {
+  if [[ -n "${CMUX_ANTIGRAVITY_BIN:-}" ]]; then
+    REPLY="$CMUX_ANTIGRAVITY_BIN"
+  else
+    _ag_search_bin agy "$HOME/.local/bin/agy"
+  fi
+}
+
+_ag_antigravity_default_perm() { REPLY=safe }
+_ag_antigravity_perm_args() {
+  if [[ "$1" == auto ]]; then
+    reply=(--dangerously-skip-permissions
+           --settings '{"agentMode":"accept-edits","enableTerminalSandbox":false,"allowNonWorkspaceAccess":true}')
+  else
+    reply=(--settings '{"agentMode":"","toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false}')
+  fi
+}
+
+_ag_antigravity_has_history() { REPLY="이력이 없으면 새 대화" }
+_ag_antigravity_resume_args() { reply=(--continue) }
 
 # ── 확장점: agents.d ──────────────────────────────────
 # ${CMUX_AGENTS_D:-$HOME/.config/cmux/agents.d}/*.zsh 를 위 내장 정의 뒤에 source 한다 — 새 CLI(grok 등)를 이 파일들로 붙인다.

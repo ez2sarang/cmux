@@ -32,7 +32,7 @@ export PATH="$U_TMP/bin:$PATH"
 export FAKE_AGENT_LOG="$U_TMP/fake.log" FAKE_AGENT_SLEEP=0
 : > "$FAKE_AGENT_LOG"
 LIB="${CMUX_UNDER_TEST:h}/cmux-agents.zsh"
-BUILTIN="claude codex opencode kimi gemini"
+BUILTIN="claude codex opencode kimi gemini antigravity"
 
 # ── 공용 도우미 ───────────────────────────────────────
 # _lib <agents.d 경로> <zsh 코드> — 설치 스크립트처럼 set -euo pipefail 로 라이브러리를 source 한 뒤 코드를 실행. stdout+stderr 합쳐서 + "rc=N"
@@ -173,13 +173,13 @@ t_scenario D6 "cmux 본체 연동"
 export CMUX_AGENTS_D="$X/ok"
 export CMUX_GROK_BIN="$U_TMP/bin/fake-grok"
 out="$(zsh "$CMUX_UNDER_TEST" -h 2>&1)"
-t_assert_contains "-h 의 에이전트 목록에 grok" "$out" "에이전트: claude codex opencode kimi gemini grok  — 기본 claude"
+t_assert_contains "-h 의 에이전트 목록에 grok" "$out" "에이전트: claude codex opencode kimi gemini antigravity grok  — 기본 claude"
 t_assert_contains "-h 의 확장 디렉토리 안내" "$out" "확장:     $X/ok/*.zsh"
 zsh "$CMUX_UNDER_TEST" default grok >/dev/null 2>&1
 t_assert_eq "cmux default grok → 설정 기록 (등록된 에이전트로 인정)" "CMUX_DEFAULT_AGENT=grok" "$(cat "$CMUX_CONFIG_FILE")"
 rm -f -- "$CMUX_CONFIG_FILE"
 out="$(zsh "$CMUX_UNDER_TEST" default nogrok 2>&1)"
-t_assert_contains "미등록 이름 → 사용 가능 목록에 grok 포함" "$out" "알 수 없는 에이전트: 'nogrok' (사용 가능: claude codex opencode kimi gemini grok)"
+t_assert_contains "미등록 이름 → 사용 가능 목록에 grok 포함" "$out" "알 수 없는 에이전트: 'nogrok' (사용 가능: claude codex opencode kimi gemini antigravity grok)"
 export CMUX_SOURCE_ONLY=1
 CMUX_SOURCE_ONLY=1 source "$CMUX_UNDER_TEST" || { print -u2 "source 실패"; exit 1; }
 mkdir -p "$U_TMP/pg" "$U_TMP/pg2"

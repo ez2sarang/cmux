@@ -26,7 +26,7 @@ mkdir -p "$U_TMP"/{home,bin,zdotdir,emptybin}
 export HOME="$U_TMP/home" ZDOTDIR="$U_TMP/zdotdir"
 export CMUX_SESSION="cmuxu$$" CMUX_TABS_FILE="$U_TMP/cfg/session-tabs"
 export CLAUDE_CONFIG_DIR="$U_TMP/claude-config"
-unset CODEX_HOME CMUX_CLAUDE_PERM CMUX_CODEX_PERM CMUX_OPENCODE_PERM CMUX_GEMINI_PERM CMUX_HANDOFF_GRACE
+unset CODEX_HOME CMUX_CLAUDE_PERM CMUX_CODEX_PERM CMUX_OPENCODE_PERM CMUX_GEMINI_PERM CMUX_ANTIGRAVITY_PERM CMUX_HANDOFF_GRACE
 print -r -- $'#!/bin/sh\necho "$*" >> "'"$U_TMP"$'/zellij-calls"\nexit 1' > "$U_TMP/bin/zellij"
 # 가짜 collar-agents-sync: "PWD|인자" 기록, stdout·stderr에 한 줄씩(버려지는지 확인), FAKE_SYNC_SLEEP·FAKE_SYNC_RC
 cat > "$U_TMP/bin/collar-agents-sync" <<'SH'
@@ -40,9 +40,9 @@ SH
 chmod +x "$U_TMP/bin/zellij" "$U_TMP/bin/collar-agents-sync"
 export PATH="$U_TMP/bin:$PATH"
 export FAKE_SYNC_LOG="$U_TMP/sync.log"
-for a in claude codex opencode gemini; do ln -s "$T_REPO/tests/bin/fake-agent" "$U_TMP/bin/fake-$a"; done
+for a in claude codex opencode gemini antigravity; do ln -s "$T_REPO/tests/bin/fake-agent" "$U_TMP/bin/fake-$a"; done
 export CMUX_CLAUDE_BIN="$U_TMP/bin/fake-claude" CMUX_CODEX_BIN="$U_TMP/bin/fake-codex" CMUX_OPENCODE_BIN="$U_TMP/bin/fake-opencode"
-export CMUX_GEMINI_BIN="$U_TMP/bin/fake-gemini"
+export CMUX_GEMINI_BIN="$U_TMP/bin/fake-gemini" CMUX_ANTIGRAVITY_BIN="$U_TMP/bin/fake-antigravity"
 export FAKE_AGENT_LOG="$U_TMP/fake.log" FAKE_AGENT_SLEEP=0
 : > "$FAKE_AGENT_LOG"
 export CMUX_SOURCE_ONLY=1
@@ -77,7 +77,7 @@ PERM="--dangerously-skip-permissions"
 
 # ── A1 ────────────────────────────────────────────────
 t_scenario A1 "등록·훅 기본값"
-t_assert_eq "등록 에이전트" "claude codex opencode kimi gemini" "${CMUX_AGENTS[*]}"
+t_assert_eq "등록 에이전트" "claude codex opencode kimi gemini antigravity" "${CMUX_AGENTS[*]}"
 t_assert_eq "_agent_known codex/opencode/gemini/nope" "0 0 0 1" \
   "$(_agent_known codex; print -n "$? "; _agent_known opencode; print -n "$? "; _agent_known gemini; print -n "$? "; _agent_known nope; print -n $?)"
 _r() { _agent_call "$1" "$2"; print -r -- "$REPLY"; }
@@ -534,6 +534,20 @@ t_assert_eq "gemini 기본 승인 모드와 이어하기" "--approval-mode defau
 t_assert_contains "Gemini CLI 배너" "$out" "▶ Gemini CLI:"
 CMUX_GEMINI_PERM=auto FAKE_AGENT_FAIL_ON=--resume _launch "$LA/gm-fresh" gemini >/dev/null
 t_assert_eq "gemini resume 즉시 실패 → 새 대화 1회, 명시된 auto 유지" "--approval-mode yolo --resume latest"$'\n'"--approval-mode yolo" "$(t_agent_args gemini "$LA/gm-fresh")"
+
+mkdir -p "$LA/agy" "$LA/agy-auto"
+_launch "$LA/agy" antigravity >/dev/null
+t_assert_eq "Antigravity 기본 프로필은 승인 요청과 터미널 격리" \
+  '--settings {"agentMode":"","toolPermission":"request-review","enableTerminalSandbox":true,"allowNonWorkspaceAccess":false} --continue' \
+  "$(t_agent_args antigravity "$LA/agy")"
+CMUX_ANTIGRAVITY_PERM=auto _launch "$LA/agy-auto" antigravity >/dev/null
+t_assert_eq "Antigravity auto는 자동 승인과 워크스페이스 외부 접근" \
+  '--dangerously-skip-permissions --settings {"agentMode":"accept-edits","enableTerminalSandbox":false,"allowNonWorkspaceAccess":true} --continue' \
+  "$(t_agent_args antigravity "$LA/agy-auto")"
+print '#!/bin/sh' > "$B/pathbin/antigravity"
+chmod +x "$B/pathbin/antigravity"
+t_assert_eq "Antigravity IDE 실행 명령을 CLI로 선택하지 않음" 1 \
+  "$(PATH="$B/pathbin" CMUX_ANTIGRAVITY_BIN= CMUX_AGY_BIN= _ag_antigravity_bin; print -r -- $?)"
 
 # claude: cli 이력이 있어도 일치 마커(방금) → 새로 시작 + 소비, 다음 launch는 이어하기
 _tr "$LA/cl" a cli $(( EPOCHSECONDS - 10 ))

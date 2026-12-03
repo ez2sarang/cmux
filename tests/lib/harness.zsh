@@ -114,7 +114,7 @@ t_setup() {
 
   mkdir -p "$T_ROOT"/{bin,cfg,layouts,claude-config,proj,logs,zdotdir}
   local a
-  for a in claude codex opencode kimi gemini; do
+  for a in claude codex opencode kimi gemini antigravity; do
     ln -s "$T_REPO/tests/bin/fake-agent" "$T_ROOT/bin/fake-$a"
   done
   # cmux-bar 스텁 — 실제 cmux-bar는 키 입력으로 close-tab/quit을 실행하므로 테스트에서 배제
@@ -149,6 +149,8 @@ t_setup() {
   export CMUX_OPENCODE_BIN="$T_ROOT/bin/fake-opencode"
   export CMUX_KIMI_BIN="$T_ROOT/bin/fake-kimi"
   export CMUX_GEMINI_BIN="$T_ROOT/bin/fake-gemini"
+  export CMUX_ANTIGRAVITY_BIN="$T_ROOT/bin/fake-antigravity"
+  unset CMUX_ANTIGRAVITY_PERM
   export FAKE_AGENT_LOG="$T_ROOT/fake-agent.log"
   # 실행별 고유값 — 남은 가짜 에이전트(exec sleep)를 pgrep으로 식별
   export FAKE_AGENT_SLEEP="$(( 900000 + $$ ))"

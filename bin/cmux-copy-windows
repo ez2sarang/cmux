@@ -1,0 +1,19 @@
+#!/bin/sh
+# Forward Zellij's UTF-8 selection to the Windows system clipboard from WSL.
+set -eu
+
+windows_powershell="$(command -v powershell.exe || true)"
+if [ -z "$windows_powershell" ]; then
+  windows_powershell=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+fi
+if [ ! -x "$windows_powershell" ]; then
+  printf '%s\n' 'cmux-copy-windows: Windows PowerShell is unavailable' >&2
+  exit 127
+fi
+
+# Read the selection verbatim, including Korean and embedded newlines.
+exec "$windows_powershell" -NoProfile -NonInteractive -STA -Command '
+  $ErrorActionPreference = "Stop"
+  [Console]::InputEncoding = [Text.UTF8Encoding]::new($false, $true)
+  Set-Clipboard -Value ([Console]::In.ReadToEnd())
+'

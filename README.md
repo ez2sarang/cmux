@@ -107,7 +107,7 @@ cd cmux
 ```
 
 설치 위치:
-- 바이너리: `~/.local/bin/cmux`, `cmux-desktop`, `cmux-agents.zsh`, `cmux-codex-windows`, `cmux-picker`, `cmux-bar`, `cmux-agent-state`
+- 바이너리: `~/.local/bin/cmux`, `cmux-desktop`, `cmux-agents.zsh`, `cmux-codex-windows`, `cmux-copy-windows`, `cmux-picker`, `cmux-bar`, `cmux-agent-state`
 - zellij 레이아웃: `~/.config/zellij/layouts/`
 - zellij 설정: `~/.config/zellij/config.kdl`
 
@@ -116,7 +116,7 @@ cd cmux
 ```zsh
 git pull --ff-only
 mkdir -p "$HOME/.local/bin"
-for name in cmux-agents.zsh cmux-codex-windows cmux-picker cmux-bar cmux-agent-state cmux cmux-desktop; do
+for name in cmux-agents.zsh cmux-codex-windows cmux-copy-windows cmux-picker cmux-bar cmux-agent-state cmux cmux-desktop; do
   install -m 755 "bin/$name" "$HOME/.local/bin/$name.tmp" &&
     mv -f "$HOME/.local/bin/$name.tmp" "$HOME/.local/bin/$name"
 done
@@ -201,12 +201,16 @@ cmux bridge [--check|--apply] [경로]   # AGENTS.md ↔ CLAUDE.md 지침 파일
 
 ### 에이전트와 지침 파일
 
-`cmux -a <에이전트> [경로]`(또는 피커)로 탭마다 다른 CLI를 쓸 수 있습니다. 내장: `claude`(기본) · `codex` · `opencode` · `kimi`(Kimi Code) · `gemini`(Gemini CLI). 탭 이름은 `프로젝트·에이전트`, 세션 복원(`session-tabs`)도 에이전트를 기억합니다.
+`cmux -a <에이전트> [경로]`(또는 피커)로 탭마다 다른 CLI를 쓸 수 있습니다. 내장: `claude`(기본) · `codex` · `opencode` · `kimi`(Kimi Code) · `gemini`(Gemini CLI) · `antigravity`(Antigravity CLI). 탭 이름은 `프로젝트·에이전트`, 세션 복원(`session-tabs`)도 에이전트를 기억합니다.
 
 | 에이전트 | 실행 파일 탐색 | 권한 기본(`CMUX_<이름>_PERM`) | 이어하기 |
 |----------|----------------|------------------------------|----------|
 | kimi | `CMUX_KIMI_BIN` → `~/.kimi-code/bin/kimi` → `~/.local/bin/kimi` → PATH | safe=`--yolo`(Ask When Needed), auto=`--auto`(Never Ask) | `--continue` — 세션이 없는 폴더에서는 kimi가 "No sessions to continue …; starting a fresh session." 하고 새 대화로 시작(2.4.1 실측) |
 | gemini | `CMUX_GEMINI_BIN` → `~/.local/bin/gemini` → PATH | safe=`--approval-mode default`, auto=`--approval-mode yolo` | `--resume latest`로 이 프로젝트의 대화를 이어가며, 이어가기가 즉시 실패하면 새 대화로 한 번 실행 |
+| antigravity | `CMUX_ANTIGRAVITY_BIN` → `CMUX_AGY_BIN` → `~/.local/bin/agy` → PATH의 `agy` | safe=승인 요청 및 터미널 샌드박스, auto=자동 승인 및 워크스페이스 외부 접근 | `--continue`로 이 프로젝트의 최근 대화를 선택 |
+
+- **Antigravity CLI**. WSL에서는 Linux용 `agy`를 설치한 뒤 `cmux -a antigravity [경로]` 또는 피커에서 실행합니다. Antigravity 공통 규칙은 CLI가 실행되는 계정의 `~/.gemini/AGENTS.md`에 둡니다. 개인 cmux 설정에 `export CMUX_ANTIGRAVITY_PERM=auto`를 지정하면 새 Antigravity 탭에 자동 승인과 샌드박스 해제를 적용합니다. [설치 안내](https://antigravity.google/docs/cli/tutorial/) · [전역 규칙](https://antigravity.google/docs/rules/)
+- **Antigravity 선택 복사**. Noctty·WSL·Zellij에서는 Antigravity의 `~/.gemini/antigravity-cli/settings.json`에 `"altScreenMode": "never"`를 두면 Zellij가 마우스 선택을 처리합니다. Zellij 설정에서 `copy_on_select true`를 켜고 `copy_command "/home/<WSL 사용자>/.local/bin/cmux-copy-windows"`를 실제 홈 경로로 지정하면 한글을 포함한 선택 텍스트를 Windows 클립보드로 보냅니다. [Zellij 복사 설정](https://zellij.dev/documentation/options.html#copy_command)
 
 - **Gemini 설치와 선택**. Node.js 20 이상을 갖춘 환경에서 `npm install -g @google/gemini-cli`를 실행합니다. Windows의 Noctty 환경에서는 WSL 안에 설치합니다. `cmux pick`에서 `a`로 `gemini`를 선택하거나 `cmux -a gemini [경로]`를 실행합니다. 폴더 신뢰 여부는 Gemini CLI에서 선택합니다. 프로젝트 지침의 기본 파일명은 `GEMINI.md`입니다. [Gemini CLI 설치 안내](https://geminicli.com/docs/get-started/installation/)
 - **Gemini 인증**. Google은 2026년 6월 18일부터 개인 계정의 Gemini CLI `Sign in with Google` 지원을 종료했습니다. 웹에서 인증을 마쳐도 CLI가 Code Assist 사용을 거부할 수 있습니다. Gemini CLI를 계속 사용하려면 `Use Gemini API Key` 또는 `Vertex AI`를 선택합니다. 개인 Google 로그인 기반의 후속 제품은 Antigravity CLI입니다. [Google 지원 종료 공지](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals) · [Gemini CLI API 키 설정](https://geminicli.com/docs/get-started/authentication/#use-gemini-api-key)
