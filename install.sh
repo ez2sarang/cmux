@@ -100,6 +100,13 @@ _info "바이너리 설치 중..."
 # cmux가 쓰는 파일을 먼저, cmux를 마지막에 설치한다
 _install_bin "${SCRIPT_DIR}/bin/cmux-codex-windows" "${BIN_DIR}/cmux-codex-windows"
 _install_bin "${SCRIPT_DIR}/bin/cmux-copy-windows" "${BIN_DIR}/cmux-copy-windows"
+if [[ -n "${WSL_DISTRO_NAME:-}" && ( "$FORCE" == true || ! -x "${BIN_DIR}/cmux-copy-windows.exe" ) ]]; then
+  if "${SCRIPT_DIR}/bin/cmux-copy-windows" --build "${SCRIPT_DIR}/bin/cmux-copy-windows.cs" "${BIN_DIR}/cmux-copy-windows.exe"; then
+    _ok "cmux-copy-windows.exe → ${BIN_DIR}/cmux-copy-windows.exe"
+  else
+    _warn "Windows 복사 도우미 빌드 실패. 기존 도우미 또는 Windows PowerShell을 사용합니다."
+  fi
+fi
 _install_bin "${SCRIPT_DIR}/bin/cmux-agents.zsh" "${BIN_DIR}/cmux-agents.zsh"
 _install_bin "${SCRIPT_DIR}/bin/cmux-picker"     "${BIN_DIR}/cmux-picker"
 _install_bin "${SCRIPT_DIR}/bin/cmux-bar"        "${BIN_DIR}/cmux-bar"

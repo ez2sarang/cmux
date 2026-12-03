@@ -2,6 +2,30 @@
 # Forward Zellij's UTF-8 selection to the Windows system clipboard from WSL.
 set -eu
 
+if [ "${1:-}" = --build ]; then
+  if [ "$#" -ne 3 ]; then
+    printf '%s\n' 'usage: cmux-copy-windows --build SOURCE DESTINATION' >&2
+    exit 2
+  fi
+  framework=/mnt/c/Windows/Microsoft.NET
+  compiler="$framework/Framework64/v4.0.30319/csc.exe"
+  if [ ! -x "$compiler" ]; then
+    compiler="$framework/Framework/v4.0.30319/csc.exe"
+  fi
+  staging="$(mktemp -d "$3.build.XXXXXX")"
+  trap 'rm -f -- "$staging/clipboard.exe"; rmdir -- "$staging"' 0
+  output="$(wslpath -w "$staging/clipboard.exe")"
+  source="$(wslpath -w "$2")"
+  "$compiler" /nologo /target:exe /optimize+ /reference:System.Windows.Forms.dll "/out:$output" "$source"
+  chmod +x "$staging/clipboard.exe"
+  mv -f -- "$staging/clipboard.exe" "$3"
+  exit 0
+fi
+
+if [ -x "$0.exe" ]; then
+  exec "$0.exe"
+fi
+
 windows_powershell="$(command -v powershell.exe || true)"
 if [ -z "$windows_powershell" ]; then
   windows_powershell=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe

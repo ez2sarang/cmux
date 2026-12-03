@@ -120,6 +120,9 @@ for name in cmux-agents.zsh cmux-codex-windows cmux-copy-windows cmux-picker cmu
   install -m 755 "bin/$name" "$HOME/.local/bin/$name.tmp" &&
     mv -f "$HOME/.local/bin/$name.tmp" "$HOME/.local/bin/$name"
 done
+if [[ -n "${WSL_DISTRO_NAME:-}" ]]; then
+  bin/cmux-copy-windows --build bin/cmux-copy-windows.cs "$HOME/.local/bin/cmux-copy-windows.exe"
+fi
 ```
 
 실행 중인 바와 에이전트는 다음 프로세스 시작부터 새 코드를 읽습니다. 3줄 탭 표시에는 4행 bar pane이 필요하므로 기존 레이아웃은 해당 pane 크기도 수동으로 병합하세요.
@@ -210,7 +213,7 @@ cmux bridge [--check|--apply] [경로]   # AGENTS.md ↔ CLAUDE.md 지침 파일
 | antigravity | `CMUX_ANTIGRAVITY_BIN` → `CMUX_AGY_BIN` → `~/.local/bin/agy` → PATH의 `agy` | safe=승인 요청 및 터미널 샌드박스, auto=자동 승인 및 워크스페이스 외부 접근 | `--continue`로 이 프로젝트의 최근 대화를 선택 |
 
 - **Antigravity CLI**. WSL에서는 Linux용 `agy`를 설치한 뒤 `cmux -a antigravity [경로]` 또는 피커에서 실행합니다. Antigravity 공통 규칙은 CLI가 실행되는 계정의 `~/.gemini/AGENTS.md`에 둡니다. 개인 cmux 설정에 `export CMUX_ANTIGRAVITY_PERM=auto`를 지정하면 새 Antigravity 탭에 자동 승인과 샌드박스 해제를 적용합니다. [설치 안내](https://antigravity.google/docs/cli/tutorial/) · [전역 규칙](https://antigravity.google/docs/rules/)
-- **Antigravity 선택 복사**. Noctty·WSL·Zellij에서는 Antigravity의 `~/.gemini/antigravity-cli/settings.json`에 `"altScreenMode": "never"`를 두면 Zellij가 마우스 선택을 처리합니다. Zellij 설정에서 `copy_on_select true`를 켜고 `copy_command "/home/<WSL 사용자>/.local/bin/cmux-copy-windows"`를 실제 홈 경로로 지정하면 한글을 포함한 선택 텍스트를 Windows 클립보드로 보냅니다. [Zellij 복사 설정](https://zellij.dev/documentation/options.html#copy_command)
+- **Antigravity 선택 복사**. Noctty·WSL·Zellij에서는 Antigravity의 `~/.gemini/antigravity-cli/settings.json`에 `"altScreenMode": "never"`를 두면 Zellij가 마우스 선택을 처리합니다. Zellij 설정에서 `copy_on_select true`를 켜고 `copy_command "/home/<WSL 사용자>/.local/bin/cmux-copy-windows"`를 실제 홈 경로로 지정합니다. 설치할 때 빌드한 Windows 복사 도우미가 선택한 텍스트를 UTF-8로 받아 클립보드에 바로 씁니다. 도우미가 없으면 Windows PowerShell로 복사합니다. [Zellij 복사 설정](https://zellij.dev/documentation/options.html#copy_command)
 
 - **Gemini 설치와 선택**. Node.js 20 이상을 갖춘 환경에서 `npm install -g @google/gemini-cli`를 실행합니다. Windows의 Noctty 환경에서는 WSL 안에 설치합니다. `cmux pick`에서 `a`로 `gemini`를 선택하거나 `cmux -a gemini [경로]`를 실행합니다. 폴더 신뢰 여부는 Gemini CLI에서 선택합니다. 프로젝트 지침의 기본 파일명은 `GEMINI.md`입니다. [Gemini CLI 설치 안내](https://geminicli.com/docs/get-started/installation/)
 - **Gemini 인증**. Google은 2026년 6월 18일부터 개인 계정의 Gemini CLI `Sign in with Google` 지원을 종료했습니다. 웹에서 인증을 마쳐도 CLI가 Code Assist 사용을 거부할 수 있습니다. Gemini CLI를 계속 사용하려면 `Use Gemini API Key` 또는 `Vertex AI`를 선택합니다. 개인 Google 로그인 기반의 후속 제품은 Antigravity CLI입니다. [Google 지원 종료 공지](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals) · [Gemini CLI API 키 설정](https://geminicli.com/docs/get-started/authentication/#use-gemini-api-key)
