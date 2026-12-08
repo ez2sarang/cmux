@@ -548,6 +548,10 @@ print '#!/bin/sh' > "$B/pathbin/antigravity"
 chmod +x "$B/pathbin/antigravity"
 t_assert_eq "Antigravity IDE 실행 명령을 CLI로 선택하지 않음" 1 \
   "$(PATH="$B/pathbin" CMUX_ANTIGRAVITY_BIN= CMUX_AGY_BIN= _ag_antigravity_bin; print -r -- $?)"
+_mkexe "$HOME/.gemini/bin/agy"
+t_assert_eq "Antigravity CLI는 ~/.gemini/bin/agy도 탐색함" "$HOME/.gemini/bin/agy" \
+  "$(PATH="$U_TMP/emptybin" CMUX_ANTIGRAVITY_BIN= CMUX_AGY_BIN= _ag_antigravity_bin && print -r -- "$REPLY")"
+rm -f "$HOME/.gemini/bin/agy"
 
 # claude: cli 이력이 있어도 일치 마커(방금) → 새로 시작 + 소비, 다음 launch는 이어하기
 _tr "$LA/cl" a cli $(( EPOCHSECONDS - 10 ))

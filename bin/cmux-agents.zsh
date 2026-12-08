@@ -474,7 +474,7 @@ _ag_antigravity_bin() {
   if [[ -n "${CMUX_ANTIGRAVITY_BIN:-}" ]]; then
     REPLY="$CMUX_ANTIGRAVITY_BIN"
   else
-    _ag_search_bin agy "$HOME/.local/bin/agy"
+    _ag_search_bin agy "$HOME/.local/bin/agy" "$HOME/.gemini/bin/agy" /opt/homebrew/bin/agy /usr/local/bin/agy
   fi
 }
 

@@ -59,7 +59,7 @@ KEY_ACTIONS = {
     ord("T"): ("toggle", None),
 }
 
-AGENT_PANE_NAMES = ("claude", "codex", "opencode", "gemini")   # 포커스를 돌려놓을 본문 pane 이름(우선순위)
+AGENT_PANE_NAMES = ("claude", "codex", "opencode", "kimi", "gemini", "antigravity")   # 포커스를 돌려놓을 본문 pane 이름(우선순위)
 MY_PANE_ID = os.environ.get("ZELLIJ_PANE_ID", "")
 
 SEP = "│"
@@ -510,7 +510,7 @@ def pick_focus_target(panes, my_id):
     """클릭을 처리한 바가 포커스를 돌려놓을 본문 pane id(정수). 없으면 None.
 
     자기 pane(비플러그인, id == my_id)이 포커스 상태일 때만 동작한다 — 다른 pane의 포커스를 빼앗지 않기 위해.
-    후보 = 같은 탭의 비플러그인·비플로팅·비숨김·selectable pane(자기 제외). 에이전트 이름(claude/codex/opencode/gemini)
+    후보 = 같은 탭의 비플러그인·비플로팅·비숨김·selectable pane(자기 제외). 에이전트 이름(claude/codex/opencode/kimi/gemini/antigravity)
     pane 우선, 없으면 가장 위·왼쪽.
     """
     me = _my_pane(panes, my_id)
